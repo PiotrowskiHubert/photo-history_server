@@ -118,7 +118,8 @@ public class PhotoService
     public async Task<List<PhotoMarkerResponse>> GetInBoundsAsync(
         double minLat, double maxLat, double minLng, double maxLng,
         int? fromYear, int? toYear,
-        IEnumerable<string>? tags = null)
+        IEnumerable<string>? tags = null,
+        string? description = null)
     {
         var query = _db.Photos
             .Where(p =>
@@ -132,11 +133,26 @@ public class PhotoService
             query = query.Where(p => p.TakenAt == null || p.TakenAt.Value.Year <= toYear);
 
         var tagList = tags?.ToList();
-        if (tagList is { Count: > 0 })
+        bool hasTags = tagList is { Count: > 0 };
+        bool hasDescription = !string.IsNullOrWhiteSpace(description);
+
+        if (hasTags && hasDescription)
         {
-            var lowerTags = tagList.Select(t => t.ToLower()).ToList();
+            var lowerTags = tagList!.Select(t => t.ToLower()).ToList();
+            query = query.Where(p =>
+                p.PhotoTags.Any(pt => lowerTags.Contains(pt.Tag.Name.ToLower())) ||
+                (p.Description != null && p.Description.Contains(description!)));
+        }
+        else if (hasTags)
+        {
+            var lowerTags = tagList!.Select(t => t.ToLower()).ToList();
             query = query.Where(p =>
                 p.PhotoTags.Any(pt => lowerTags.Contains(pt.Tag.Name.ToLower())));
+        }
+        else if (hasDescription)
+        {
+            query = query.Where(p =>
+                p.Description != null && p.Description.Contains(description!));
         }
 
         return await query

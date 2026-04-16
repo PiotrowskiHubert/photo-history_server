@@ -88,7 +88,8 @@ public class PhotosController : ControllerBase
         [FromQuery] string maxLng,
         [FromQuery] string? fromYear,
         [FromQuery] string? toYear,
-        [FromQuery] string? tags)
+        [FromQuery] string? tags,
+        [FromQuery] string? description)
     {
         // Parse all four bounds using InvariantCulture
         if (!double.TryParse(minLat, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsedMinLat) ||
@@ -128,9 +129,13 @@ public class PhotosController : ControllerBase
             if (parsedTags.Count == 0) parsedTags = null;
         }
 
+        string? parsedDescription = null;
+        if (!string.IsNullOrWhiteSpace(description))
+            parsedDescription = description.Trim();
+
         var photos = await _photoService.GetInBoundsAsync(
             parsedMinLat, parsedMaxLat, parsedMinLng, parsedMaxLng,
-            parsedFromYear, parsedToYear, parsedTags);
+            parsedFromYear, parsedToYear, parsedTags, parsedDescription);
         return Ok(photos);
     }
 
