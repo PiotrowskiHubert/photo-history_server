@@ -103,6 +103,38 @@ public class AdminController : ControllerBase
     }
 
     /// <summary>
+    /// Unban a previously banned user.
+    /// </summary>
+    [HttpPost("users/{id:guid}/unban")]
+    public async Task<IActionResult> UnbanUser(Guid id)
+    {
+        var result = await _adminUserService.UnbanUserAsync(id);
+        return result switch
+        {
+            AdminActionResult.Success => NoContent(),
+            AdminActionResult.Forbidden => StatusCode(403,
+                new { Message = "Cannot modify Admin or System users." }),
+            _ => NotFound(new { Message = "User not found." })
+        };
+    }
+
+    /// <summary>
+    /// Activate a previously deactivated user.
+    /// </summary>
+    [HttpPost("users/{id:guid}/activate")]
+    public async Task<IActionResult> ActivateUser(Guid id)
+    {
+        var result = await _adminUserService.ActivateUserAsync(id);
+        return result switch
+        {
+            AdminActionResult.Success => NoContent(),
+            AdminActionResult.Forbidden => StatusCode(403,
+                new { Message = "Cannot modify Admin or System users." }),
+            _ => NotFound(new { Message = "User not found." })
+        };
+    }
+
+    /// <summary>
     /// Delete (reject) a photo and its files from disk.
     /// </summary>
     [HttpDelete("photos/{id:guid}/reject")]

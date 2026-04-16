@@ -132,6 +132,35 @@ public class AdminUserService
     }
 
     /// <summary>
+    /// Unbans a user. Cannot unban Admin or System users.
+    /// </summary>
+    public async Task<AdminActionResult> UnbanUserAsync(Guid userId)
+    {
+        var user = await _db.Users.FindAsync(userId);
+        if (user is null) return AdminActionResult.NotFound;
+        if (user.Role >= UserRole.Admin) return AdminActionResult.Forbidden;
+
+        user.IsBanned = false;
+        await _db.SaveChangesAsync();
+        return AdminActionResult.Success;
+    }
+
+    /// <summary>
+    /// Activates a previously deactivated user.
+    /// Cannot activate Admin or System users (they are always active).
+    /// </summary>
+    public async Task<AdminActionResult> ActivateUserAsync(Guid userId)
+    {
+        var user = await _db.Users.FindAsync(userId);
+        if (user is null) return AdminActionResult.NotFound;
+        if (user.Role >= UserRole.Admin) return AdminActionResult.Forbidden;
+
+        user.IsActive = true;
+        await _db.SaveChangesAsync();
+        return AdminActionResult.Success;
+    }
+
+    /// <summary>
     /// Deletes a photo and its files from disk (reject).
     /// Returns false if photo not found.
     /// </summary>
