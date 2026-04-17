@@ -4,6 +4,10 @@ using Microsoft.AspNetCore.Mvc;
 using photo_history_server.Application.Common.DTOs;
 using photo_history_server.Application.Users;
 namespace photo_history_server.Api.Controllers;
+
+/// <summary>
+/// Authentication and user registration endpoints.
+/// </summary>
 [ApiController]
 [Route("api/auth")]
 public class AuthController : ControllerBase
@@ -21,8 +25,18 @@ public class AuthController : ControllerBase
         _systemRegistrationService = systemRegistrationService;
         _adminRegistrationService = adminRegistrationService;
     }
+
+    /// <summary>
+    /// Register a new user account.
+    /// </summary>
+    /// <param name="request">Registration details.</param>
+    /// <returns>Authentication token and user info on success.</returns>
+    /// <response code="200">Registration successful – returns JWT token.</response>
+    /// <response code="409">Email or username already taken.</response>
     [AllowAnonymous]
     [HttpPost("register")]
+    [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Register([FromBody] RegisterRequest request)
     {
         var result = await _authService.RegisterAsync(request);
@@ -34,8 +48,20 @@ public class AuthController : ControllerBase
             _                            => StatusCode(500)
         };
     }
+
+    /// <summary>
+    /// Authenticate an existing user and obtain a JWT token.
+    /// </summary>
+    /// <param name="request">Login credentials (email or username + password).</param>
+    /// <returns>JWT token and user info.</returns>
+    /// <response code="200">Login successful.</response>
+    /// <response code="401">Invalid credentials.</response>
+    /// <response code="403">Account is banned or inactive.</response>
     [AllowAnonymous]
     [HttpPost("login")]
+    [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Login([FromBody] LoginRequest request)
     {
         var result = await _authService.LoginAsync(request);
@@ -49,8 +75,19 @@ public class AuthController : ControllerBase
         };
     }
 
+    /// <summary>
+    /// Register the initial System-level user. Protected by a one-time registration key.
+    /// </summary>
+    /// <param name="request">System registration details including a secret key.</param>
+    /// <returns>Authentication token on success.</returns>
+    /// <response code="200">System user created.</response>
+    /// <response code="403">Invalid registration key.</response>
+    /// <response code="409">System user already exists.</response>
     [AllowAnonymous]
     [HttpPost("register-system")]
+    [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> RegisterSystem([FromBody] SystemRegisterRequest request)
     {
         var registerRequest = new RegisterRequest(request.Username, request.Email, request.Password);
@@ -71,6 +108,8 @@ public class AuthController : ControllerBase
     /// </summary>
     [HttpPost("logout")]
     [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Logout()
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -85,8 +124,16 @@ public class AuthController : ControllerBase
     /// Register a new Admin user. Protected by a hardcoded registration key.
     /// Multiple admins are allowed.
     /// </summary>
+    /// <param name="request">Admin registration details including a secret key.</param>
+    /// <returns>Authentication token on success.</returns>
+    /// <response code="200">Admin user created.</response>
+    /// <response code="403">Invalid registration key.</response>
+    /// <response code="409">Email already taken.</response>
     [AllowAnonymous]
     [HttpPost("register-admin")]
+    [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> RegisterAdmin([FromBody] AdminRegisterRequest request)
     {
         var (response, result) = await _adminRegistrationService.RegisterAdminAsync(

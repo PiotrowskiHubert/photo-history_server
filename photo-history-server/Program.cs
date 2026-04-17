@@ -1,11 +1,14 @@
+using System.Reflection;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
 using photo_history_server.Application.Photos;
 using photo_history_server.Application.Users;
 using photo_history_server.Infrastructure.Persistence;
+using photo_history_server.Infrastructure.Swagger;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,7 +19,36 @@ builder.Services.AddControllers();
 
 // Swagger / OpenAPI
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "Photo History API",
+        Version = "v1",
+        Description = "REST API for the Photo History application – upload, browse and manage geotagged historical photos."
+    });
+
+    // Include XML comments
+    var xmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
+    var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
+    options.IncludeXmlComments(xmlPath);
+
+    // JWT Bearer security
+    var bearerScheme = new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Description = "Enter **Bearer {token}**",
+        In = ParameterLocation.Header,
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
+    };
+    options.AddSecurityDefinition("Bearer", bearerScheme);
+
+    // Per-endpoint security: lock icon only on [Authorize] endpoints
+    options.OperationFilter<AuthorizationOperationFilter>();
+});
 
 // EF Core – SQL Server Express
 builder.Services.AddDbContext<AppDbContext>(options =>

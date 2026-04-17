@@ -7,6 +7,10 @@ using photo_history_server.Application.Photos;
 
 namespace photo_history_server.Api.Controllers;
 
+/// <summary>
+/// Endpoints for uploading, browsing, updating and deleting photos.
+/// Most endpoints require authentication; map browsing is public.
+/// </summary>
 [ApiController]
 [Route("api/photos")]
 [Authorize]
@@ -22,8 +26,16 @@ public class PhotosController : ControllerBase
     /// <summary>
     /// Upload a photo with metadata. Requires authentication.
     /// </summary>
+    /// <param name="request">Multipart form data containing the image file and metadata.</param>
+    /// <returns>The created photo details.</returns>
+    /// <response code="201">Photo uploaded successfully.</response>
+    /// <response code="400">Validation error (missing file, invalid format, size exceeded, bad coordinates).</response>
+    /// <response code="401">Missing or invalid JWT token.</response>
     [HttpPost("upload")]
     [Consumes("multipart/form-data")]
+    [ProducesResponseType(typeof(PhotoResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Upload([FromForm] UploadPhotoRequest request)
     {
         // Validate file presence
@@ -77,10 +89,23 @@ public class PhotosController : ControllerBase
     }
 
     /// <summary>
-    /// Get photos within a bounding box as lightweight map markers. Public endpoint.
+    /// Get photos within a geographic bounding box as lightweight map markers. Public endpoint.
     /// </summary>
+    /// <param name="minLat">Minimum latitude of the bounding box (invariant decimal).</param>
+    /// <param name="maxLat">Maximum latitude of the bounding box.</param>
+    /// <param name="minLng">Minimum longitude of the bounding box.</param>
+    /// <param name="maxLng">Maximum longitude of the bounding box.</param>
+    /// <param name="fromYear">Optional lower bound year filter.</param>
+    /// <param name="toYear">Optional upper bound year filter.</param>
+    /// <param name="tags">Optional comma-separated tag filter.</param>
+    /// <param name="description">Optional description search text.</param>
+    /// <returns>List of photo markers inside the bounding box.</returns>
+    /// <response code="200">Returns matching photo markers.</response>
+    /// <response code="400">Invalid bounding box or filter parameters.</response>
     [HttpGet]
     [AllowAnonymous]
+    [ProducesResponseType(typeof(IEnumerable<PhotoMarkerResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetAll(
         [FromQuery] string minLat,
         [FromQuery] string maxLat,
@@ -142,8 +167,14 @@ public class PhotosController : ControllerBase
     /// <summary>
     /// Get full photo details by ID. Public endpoint.
     /// </summary>
+    /// <param name="id">Unique photo identifier.</param>
+    /// <returns>Full photo details.</returns>
+    /// <response code="200">Photo found.</response>
+    /// <response code="404">Photo not found.</response>
     [HttpGet("{id:guid}")]
     [AllowAnonymous]
+    [ProducesResponseType(typeof(PhotoDetailResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(Guid id)
     {
         var photo = await _photoService.GetByIdAsync(id);
@@ -155,7 +186,12 @@ public class PhotosController : ControllerBase
     /// <summary>
     /// Get all photos uploaded by the authenticated user, sorted by upload date descending.
     /// </summary>
+    /// <returns>List of the user's photos.</returns>
+    /// <response code="200">Returns the user's photos.</response>
+    /// <response code="401">Missing or invalid token.</response>
     [HttpGet("my")]
+    [ProducesResponseType(typeof(IEnumerable<UserPhotoResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetMy()
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -167,9 +203,17 @@ public class PhotosController : ControllerBase
     }
 
     /// <summary>
-    /// Update photo metadata (description and/or takenAt). Only the owner can update.
+    /// Update photo metadata (description, takenAt, tags). Only the owner can update.
     /// </summary>
+    /// <param name="id">Photo identifier.</param>
+    /// <param name="request">Fields to update (all optional).</param>
+    /// <response code="204">Photo updated.</response>
+    /// <response code="401">Missing or invalid token.</response>
+    /// <response code="404">Photo not found or not owned by the user.</response>
     [HttpPatch("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdatePhotoRequest request)
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -183,8 +227,18 @@ public class PhotosController : ControllerBase
     /// <summary>
     /// Replace the photo file and regenerate thumbnail. Only the owner can replace.
     /// </summary>
+    /// <param name="id">Photo identifier.</param>
+    /// <param name="file">New image file.</param>
+    /// <response code="204">Image replaced successfully.</response>
+    /// <response code="400">Invalid or missing file.</response>
+    /// <response code="401">Missing or invalid token.</response>
+    /// <response code="404">Photo not found or not owned by the user.</response>
     [HttpPut("{id:guid}/image")]
     [Consumes("multipart/form-data")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ReplaceImage(Guid id, IFormFile file)
     {
         if (file is null || file.Length == 0)
@@ -201,9 +255,16 @@ public class PhotosController : ControllerBase
     }
 
     /// <summary>
-    /// Delete a photo and its thumbnail from disk and DB. Only the owner can delete.
+    /// Delete a photo and its thumbnail from disk and database. Only the owner can delete.
     /// </summary>
+    /// <param name="id">Photo identifier.</param>
+    /// <response code="204">Photo deleted.</response>
+    /// <response code="401">Missing or invalid token.</response>
+    /// <response code="404">Photo not found or not owned by the user.</response>
     [HttpDelete("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(Guid id)
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
