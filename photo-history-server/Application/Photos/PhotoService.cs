@@ -1,5 +1,4 @@
-﻿// TODO: run migration: dotnet ef migrations add AddPhotoThumbnailName && dotnet ef database update
-using System.Globalization;
+﻿using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using photo_history_server.Application.Common.DTOs;
 using photo_history_server.Domain.Entities;
